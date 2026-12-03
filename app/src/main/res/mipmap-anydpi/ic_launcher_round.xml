@@ -4,10 +4,18 @@
     android:height="48dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
-    <path android:fillColor="#FFFFFF" android:pathData="M0,0 H512 V512 H0 Z" />
-    <path android:fillColor="#FFB900" android:pathData="M76,112 C146,24 286,4 386,76 C423,103 451,143 470,190 L236,190 C195,190 163,211 143,246 Z" />
-    <path android:fillColor="#F20D18" android:pathData="M68,126 L156,262 L156,275 C156,351 216,407 290,407 L312,407 L212,493 C111,466 38,374 25,273 C18,218 32,164 68,126 Z" />
-    <path android:fillColor="#050505" android:pathData="M308,202 L476,202 C495,258 494,319 473,374 C440,456 358,500 256,500 L224,500 L324,359 C356,314 350,253 308,202 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M256,196 C322,196 376,250 376,316 C376,382 322,436 256,436 C190,436 136,382 136,316 C136,250 190,196 256,196 Z" />
-    <path android:fillColor="#050505" android:pathData="M256,210 C314,210 362,258 362,316 C362,374 314,422 256,422 C198,422 150,374 150,316 C150,258 198,210 256,210 Z M256,224 C206,224 164,266 164,316 C164,366 206,408 256,408 C306,408 348,366 348,316 C348,266 306,224 256,224 Z" android:fillType="evenOdd" />
+    <!-- Chrome+ mark: three clean segments around a white center. -->
+    <path android:fillColor="#FFB900"
+        android:pathData="M76,110 C150,24 286,6 390,78 C423,101 451,141 470,190 L310,190 C282,158 239,145 201,160 L143,245 Z"/>
+    <path android:fillColor="#F20D18"
+        android:pathData="M68,126 L157,262 C158,319 198,365 253,377 C273,381 294,378 312,369 L212,493 C115,467 43,383 25,284 C14,224 29,163 68,126 Z"/>
+    <path android:fillColor="#050505"
+        android:pathData="M308,202 L476,202 C496,261 495,324 471,381 C435,462 355,500 256,500 L224,500 L324,359 C355,314 350,250 308,202 Z"/>
+    <!-- White separation around the central hub. -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M256,160 C309,160 352,203 352,256 C352,309 309,352 256,352 C203,352 160,309 160,256 C160,203 203,160 256,160 Z"/>
+    <path android:fillColor="#050505"
+        android:pathData="M256,170 C303,170 342,209 342,256 C342,303 303,342 256,342 C209,342 170,303 170,256 C170,209 209,170 256,170 Z"/>
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M256,184 C295,184 328,217 328,256 C328,295 295,328 256,328 C217,328 184,295 184,256 C184,217 217,184 256,184 Z"/>
 </vector>
