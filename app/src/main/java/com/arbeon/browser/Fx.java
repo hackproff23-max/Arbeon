@@ -20,12 +20,12 @@ import android.widget.ImageView;
  */
 final class Fx {
     // ---- cores padrão do tema claro azul (original)
-    private static final int D_NAVY = 0xFF0B1230, D_ACCENT = 0xFF1F5FE0, D_GLOW = 0xFF2D6BFF,
-            D_SURFACE = 0xFFF6F7FD, D_TOP1 = 0xFFD6DBF0, D_TOP2 = 0xFFE6E9F6,
-            D_BORDER = 0xFF9DB7F5, D_BORDER2 = 0xFFBFD0FA,
-            D_PRESS1 = 0xFFDDE5FF, D_PRESS2 = 0xFFC9D6FA, D_FACE = 0xFFE8EBF7,
-            D_CARD2 = 0xFFE9EEFF, D_FIELD2 = 0xFFF1F3FC,
-            D_TEXT2 = 0xFF2B3350, D_MUTED = 0xFF5B6280, D_HINT = 0xFF7A8099;
+    private static final int D_NAVY = 0xFF202124, D_ACCENT = 0xFF5F6368, D_GLOW = 0xFF80838A,
+            D_SURFACE = 0xFFE9E8EE, D_TOP1 = 0xFFE9E8EE, D_TOP2 = 0xFFE9E8EE,
+            D_BORDER = 0xFFE1E0E6, D_BORDER2 = 0xFFE1E0E6,
+            D_PRESS1 = 0xFFE4E3E9, D_PRESS2 = 0xFFDAD9E0, D_FACE = 0xFFF0EFF4,
+            D_CARD2 = 0xFFF9F8FC, D_FIELD2 = 0xFFFFFFFF,
+            D_TEXT2 = 0xFF202124, D_MUTED = 0xFF5F6368, D_HINT = 0xFF777A80;
 
     static int NAVY = D_NAVY;       // texto/ícones fortes
     static int ACCENT = D_ACCENT;   // cor principal
@@ -167,7 +167,7 @@ final class Fx {
                 new int[]{top, bottom});
         if (oval) g.setShape(GradientDrawable.OVAL);
         else g.setCornerRadius(dp(c, 100));
-        g.setStroke(dp(c, 1), dark ? BORDER2 : 0xFFFFFFFF);
+        if (dark) g.setStroke(dp(c, 1), BORDER2);
         return g;
     }
 
@@ -181,10 +181,6 @@ final class Fx {
 
     /** Sombra com brilho do tema (Android 9+; antes disso fica uma sombra comum). */
     static void glow(View v, int elevDp) {
-        v.setElevation(dp(v.getContext(), elevDp));
-        if (Build.VERSION.SDK_INT >= 28) {
-            v.setOutlineSpotShadowColor(GLOW);
-            v.setOutlineAmbientShadowColor((GLOW & 0x00FFFFFF) | 0x77000000);
-        }
+        v.setElevation(dp(v.getContext(), Math.min(1, elevDp)));
     }
 }
