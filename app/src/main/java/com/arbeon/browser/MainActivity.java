@@ -345,35 +345,33 @@ public class MainActivity extends Activity {
     private void buildHome() {
         homeView = new ScrollView(this);
         homeView.setFillViewport(true);
-        homeView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Fx.SURFACE, Fx.WHITE}));
+        homeView.setBackgroundColor(0xFFE9E8EE);
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setPadding(dp(20), dp(72), dp(20), dp(24));
+        col.setPadding(dp(20), dp(34), dp(20), dp(28));
         col.setClipChildren(false);
         col.setClipToPadding(false);
 
-        android.widget.ImageView logo = new android.widget.ImageView(this);
-        logo.setImageResource(R.drawable.arbeon_logo);
-        Fx.tintLogo(logo);
-        logo.setAdjustViewBounds(true);
-        logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(290), WRAP);
-        logoLp.bottomMargin = dp(6);
-        col.addView(logo, logoLp);
-
-        TextView sub = new TextView(this);
-        sub.setText("Pesquise com o Google");
-        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        sub.setTextColor(Fx.MUTED);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(WRAP, WRAP);
-        sp.bottomMargin = dp(28);
-        col.addView(sub, sp);
+        // Logotipo Google tipográfico, sem imagem antiga do Arbeon.
+        LinearLayout logoRow = new LinearLayout(this);
+        logoRow.setGravity(Gravity.CENTER);
+        String[] letters = {"G","o","o","g","l","e"};
+        int[] google = {0xFF4285F4,0xFFEA4335,0xFFFBBC05,0xFF4285F4,0xFF34A853,0xFFEA4335};
+        for (int i=0;i<letters.length;i++) {
+            TextView ch = new TextView(this);
+            ch.setText(letters[i]);
+            ch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 46);
+            ch.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            ch.setTextColor(google[i]);
+            logoRow.addView(ch, new LinearLayout.LayoutParams(WRAP, WRAP));
+        }
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        logoLp.bottomMargin = dp(30);
+        col.addView(logoRow, logoLp);
 
         homeSearch = new EditText(this);
-        homeSearch.setHint("Pesquisar no Google ou digitar endereço");
+        homeSearch.setHint("Pesquise no Google...");
         homeSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         homeSearch.setSingleLine(true);
         homeSearch.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
@@ -381,16 +379,86 @@ public class MainActivity extends Activity {
             go(homeSearch.getText().toString());
             return true;
         });
-        col.addView(searchPill(homeSearch, 54, null), new LinearLayout.LayoutParams(MATCH, dp(54)));
+        LinearLayout search = searchPill(homeSearch, 56, null);
+        search.setBackground(rounded(0xFFFFFFFF, 32, 0));
+        search.setElevation(dp(1));
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(MATCH, dp(56));
+        col.addView(search, searchLp);
+
+        LinearLayout modes = new LinearLayout(this);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        modes.setGravity(Gravity.CENTER);
+        modes.setPadding(0, dp(16), 0, dp(28));
+        TextView ai = homeMode("✦   Modo IA");
+        TextView incognito = homeMode("♧   Modo anônimo");
+        modes.addView(ai, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        LinearLayout.LayoutParams incLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        incLp.leftMargin = dp(10);
+        modes.addView(incognito, incLp);
+        ai.setOnClickListener(v -> go("https://www.google.com/search?udm=50"));
+        incognito.setOnClickListener(v -> newTab("about:blank"));
+        col.addView(modes);
+
+        // Atalhos favoritos em faixa horizontal, como no Chrome.
+        HorizontalScrollView shortcutsScroll = new HorizontalScrollView(this);
+        shortcutsScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout shortcuts = new LinearLayout(this);
+        shortcuts.setOrientation(LinearLayout.HORIZONTAL);
+        shortcuts.setPadding(dp(8), dp(12), dp(8), dp(12));
+        shortcuts.setBackground(rounded(0xFFF9F8FC, 28, 0));
+        String[] names = {"Adicionar","Jogos","YouTube","GitHub","Claude"};
+        String[] marks = {"+","🎮","▶","⌘","✳"};
+        for (int i=0;i<names.length;i++) {
+            final int index=i;
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            TextView mark = new TextView(this);
+            mark.setText(marks[i]);
+            mark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+            mark.setTextColor(0xFF202124);
+            mark.setGravity(Gravity.CENTER);
+            mark.setBackground(rounded(0xFFECEBF1, 50, 0));
+            item.addView(mark, new LinearLayout.LayoutParams(dp(52), dp(52)));
+            TextView label = new TextView(this);
+            label.setText(names[i]);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            label.setTextColor(0xFF303038);
+            label.setGravity(Gravity.CENTER);
+            label.setMaxLines(1);
+            LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(dp(72), WRAP);
+            labelLp.topMargin = dp(8);
+            item.addView(label, labelLp);
+            item.setOnClickListener(v -> {
+                if (index == 0) openAddressBar();
+                else if (index == 1) go("https://www.google.com/search?q=jogos");
+                else if (index == 2) go("https://www.youtube.com");
+                else if (index == 3) go("https://github.com");
+                else go("https://claude.ai");
+            });
+            LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            itemLp.setMargins(dp(5), 0, dp(5), 0);
+            shortcuts.addView(item, itemLp);
+        }
+        shortcutsScroll.addView(shortcuts);
+        LinearLayout.LayoutParams shortcutsLp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        shortcutsLp.bottomMargin = dp(32);
+        col.addView(shortcutsScroll, shortcutsLp);
+
+        TextView discover = new TextView(this);
+        discover.setText("Discover (desativado)");
+        discover.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        discover.setTextColor(0xFF4A4B55);
+        discover.setPadding(dp(6), 0, 0, dp(20));
+        col.addView(discover);
 
         homeBmLabel = new TextView(this);
         homeBmLabel.setText("Favoritos");
-        homeBmLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        homeBmLabel.setTextColor(Fx.MUTED);
-        homeBmLabel.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        lp.topMargin = dp(36);
-        col.addView(homeBmLabel, lp);
+        homeBmLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        homeBmLabel.setTextColor(0xFF4A4B55);
+        LinearLayout.LayoutParams bmLp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        bmLp.topMargin = dp(8);
+        col.addView(homeBmLabel, bmLp);
 
         homeGrid = new GridLayout(this);
         homeGrid.setColumnCount(4);
@@ -398,6 +466,16 @@ public class MainActivity extends Activity {
         col.addView(homeGrid, new LinearLayout.LayoutParams(MATCH, WRAP));
 
         homeView.addView(col, new FrameLayout.LayoutParams(MATCH, WRAP));
+    }
+
+    private TextView homeMode(String label) {
+        TextView v = new TextView(this);
+        v.setText(label);
+        v.setGravity(Gravity.CENTER);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        v.setTextColor(0xFF202124);
+        v.setBackground(rounded(0xFFD9DCE8, 28, 0));
+        return v;
     }
 
     private void refreshHome() {
