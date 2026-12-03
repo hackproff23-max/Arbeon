@@ -78,7 +78,7 @@ final class AppMenu {
         panel.addView(divider(a));
         item(a,d,panel,Glyph.DLCHECK,"Transferências",act,TRANSFERS);
         item(a,d,panel,Glyph.STAR,"Favoritos",act,BOOKMARKS);
-        item(a,d,panel,Glyph.DESKTOP,"Guias recentes",act,DESKTOP);
+        item(a,d,panel,Glyph.DESKTOP,"Modo computador",act,DESKTOP);
         panel.addView(divider(a));
         item(a,d,panel,Glyph.SLIDERS,"Configurações",act,SETTINGS);
         item(a,d,panel,Glyph.SHARE,"Compartilhar…",act,SHARE);
