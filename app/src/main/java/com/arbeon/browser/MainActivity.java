@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     private GridLayout homeGrid;
     private TextView homeBmLabel;
     private EditText homeSearch;
+    private TextView accountButton;
 
     // ------------------------------------------------------------------ ciclo de vida
 
@@ -249,6 +250,18 @@ public class MainActivity extends Activity {
         tabScroll.addView(tabStrip, new FrameLayout.LayoutParams(WRAP, MATCH));
         tabBar.addView(tabScroll, new LinearLayout.LayoutParams(0, MATCH, 1f));
 
+        accountButton = new TextView(this);
+        accountButton.setGravity(Gravity.CENTER);
+        accountButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        accountButton.setTypeface(Typeface.DEFAULT_BOLD);
+        accountButton.setTextColor(Fx.NAVY);
+        accountButton.setBackground(rounded(0xFFE8EAED, 50, 0));
+        accountButton.setOnClickListener(v -> GoogleAccountUi.show(this, this::refreshAccountButton));
+        LinearLayout.LayoutParams accountLp = new LinearLayout.LayoutParams(dp(38), dp(38));
+        accountLp.setMargins(0, 0, dp(4), 0);
+        tabBar.addView(accountButton, accountLp);
+        refreshAccountButton();
+
         Glyph plus = new Glyph(this, Glyph.PLUS, Fx.NAVY, 22);
         plus.setBackground(Fx.button(this, false));
         Fx.glow(plus, 4);
@@ -340,6 +353,15 @@ public class MainActivity extends Activity {
         root.addView(content, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
         setContentView(root);
+    }
+
+    private void refreshAccountButton() {
+        if (accountButton == null) return;
+        String name = getSharedPreferences("arbeon", MODE_PRIVATE).getString("google_name", "");
+        String email = getSharedPreferences("arbeon", MODE_PRIVATE).getString("google_email", "");
+        String value = !name.isEmpty() ? name : email;
+        accountButton.setText(value.isEmpty() ? "G" : value.substring(0, 1).toUpperCase(java.util.Locale.ROOT));
+        accountButton.setContentDescription(value.isEmpty() ? "Fazer login com Google" : "Conta Google: " + value);
     }
 
     private void buildHome() {
