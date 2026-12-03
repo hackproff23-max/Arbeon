@@ -375,13 +375,17 @@ public class MainActivity extends Activity {
         homeSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         homeSearch.setSingleLine(true);
         homeSearch.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        homeSearch.setOnEditorActionListener((v, actionId, event) -> {
-            go(homeSearch.getText().toString());
-            return true;
-        });
+        // A busca da página inicial abre o mesmo painel expandido do Chrome,
+        // em vez de deixar o teclado cobrir a tela inicial.
+        homeSearch.setFocusable(false);
+        homeSearch.setFocusableInTouchMode(false);
+        homeSearch.setCursorVisible(false);
+        homeSearch.setOnClickListener(v -> openAddressBar());
         LinearLayout search = searchPill(homeSearch, 56, null);
         search.setBackground(rounded(0xFFFFFFFF, 32, 0));
         search.setElevation(dp(1));
+        search.setClickable(true);
+        search.setOnClickListener(v -> openAddressBar());
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(MATCH, dp(56));
         col.addView(search, searchLp);
 
