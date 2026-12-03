@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Substitua pelo OAuth 2.0 Client ID do tipo Aplicativo da Web no Google Cloud. -->
+    <string name="google_web_client_id" translatable="false">COLOQUE_SEU_WEB_CLIENT_ID.apps.googleusercontent.com</string>
+</resources>
