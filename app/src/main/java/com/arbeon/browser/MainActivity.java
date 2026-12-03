@@ -257,12 +257,13 @@ public class MainActivity extends Activity {
 
         accountButton = new TextView(this);
         accountButton.setGravity(Gravity.CENTER);
-        accountButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        accountButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         accountButton.setTypeface(Typeface.DEFAULT_BOLD);
         accountButton.setTextColor(Fx.NAVY);
+        accountButton.setText("Entrar");
         accountButton.setBackground(rounded(0xFFE8EAED, 50, 0));
         accountButton.setOnClickListener(v -> GoogleAccountUi.show(this, this::refreshAccountButton));
-        LinearLayout.LayoutParams accountLp = new LinearLayout.LayoutParams(dp(38), dp(38));
+        LinearLayout.LayoutParams accountLp = new LinearLayout.LayoutParams(dp(76), dp(38));
         accountLp.setMargins(0, 0, dp(4), 0);
         tabBar.addView(accountButton, accountLp);
         refreshAccountButton();
@@ -365,7 +366,7 @@ public class MainActivity extends Activity {
         String name = getSharedPreferences("arbeon", MODE_PRIVATE).getString("google_name", "");
         String email = getSharedPreferences("arbeon", MODE_PRIVATE).getString("google_email", "");
         String value = !name.isEmpty() ? name : email;
-        accountButton.setText(value.isEmpty() ? "G" : value.substring(0, 1).toUpperCase(java.util.Locale.ROOT));
+        accountButton.setText(value.isEmpty() ? "Entrar" : "Conta");
         accountButton.setContentDescription(value.isEmpty() ? "Fazer login com Google" : "Conta Google: " + value);
     }
 
