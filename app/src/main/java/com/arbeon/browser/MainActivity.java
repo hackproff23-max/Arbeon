@@ -48,6 +48,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
@@ -85,6 +89,7 @@ public class MainActivity extends Activity {
     private FrameLayout webContainer;
     private ScrollView homeView;
     private GridLayout homeGrid;
+    private LinearLayout homeMostVisited;
     private TextView homeBmLabel;
     private EditText homeSearch;
     private TextView accountButton;
@@ -425,58 +430,24 @@ public class MainActivity extends Activity {
         incognito.setOnClickListener(v -> newTab("about:blank"));
         col.addView(modes);
 
-        // Atalhos favoritos em faixa horizontal, como no Chrome.
-        HorizontalScrollView shortcutsScroll = new HorizontalScrollView(this);
-        shortcutsScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout shortcuts = new LinearLayout(this);
-        shortcuts.setOrientation(LinearLayout.HORIZONTAL);
-        shortcuts.setPadding(dp(8), dp(12), dp(8), dp(12));
-        shortcuts.setBackground(rounded(0xFFF9F8FC, 28, 0));
-        String[] names = {"Adicionar","Jogos","YouTube","GitHub","Claude"};
-        String[] marks = {"+","🎮","▶","⌘","✳"};
-        for (int i=0;i<names.length;i++) {
-            final int index=i;
-            LinearLayout item = new LinearLayout(this);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setGravity(Gravity.CENTER);
-            TextView mark = new TextView(this);
-            mark.setText(marks[i]);
-            mark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-            mark.setTextColor(0xFF202124);
-            mark.setGravity(Gravity.CENTER);
-            mark.setBackground(rounded(0xFFECEBF1, 50, 0));
-            item.addView(mark, new LinearLayout.LayoutParams(dp(52), dp(52)));
-            TextView label = new TextView(this);
-            label.setText(names[i]);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            label.setTextColor(0xFF303038);
-            label.setGravity(Gravity.CENTER);
-            label.setMaxLines(1);
-            LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(dp(72), WRAP);
-            labelLp.topMargin = dp(8);
-            item.addView(label, labelLp);
-            item.setOnClickListener(v -> {
-                if (index == 0) openAddressBar();
-                else if (index == 1) go("https://www.google.com/search?q=jogos");
-                else if (index == 2) go("https://www.youtube.com");
-                else if (index == 3) go("https://github.com");
-                else go("https://claude.ai");
-            });
-            LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(WRAP, WRAP);
-            itemLp.setMargins(dp(5), 0, dp(5), 0);
-            shortcuts.addView(item, itemLp);
-        }
-        shortcutsScroll.addView(shortcuts);
-        LinearLayout.LayoutParams shortcutsLp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        shortcutsLp.bottomMargin = dp(32);
-        col.addView(shortcutsScroll, shortcutsLp);
+        // Sites mais visitados: preenchidos automaticamente pelo histórico de navegação.
+        TextView mostVisitedTitle = new TextView(this);
+        mostVisitedTitle.setText("Mais visitados");
+        mostVisitedTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        mostVisitedTitle.setTextColor(0xFF4A4B55);
+        mostVisitedTitle.setPadding(dp(6), 0, 0, dp(8));
+        col.addView(mostVisitedTitle);
 
-        TextView discover = new TextView(this);
-        discover.setText("Discover (desativado)");
-        discover.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        discover.setTextColor(0xFF4A4B55);
-        discover.setPadding(dp(6), 0, 0, dp(20));
-        col.addView(discover);
+        HorizontalScrollView mostVisitedScroll = new HorizontalScrollView(this);
+        mostVisitedScroll.setHorizontalScrollBarEnabled(false);
+        homeMostVisited = new LinearLayout(this);
+        homeMostVisited.setOrientation(LinearLayout.HORIZONTAL);
+        homeMostVisited.setPadding(dp(8), dp(10), dp(8), dp(14));
+        homeMostVisited.setBackground(rounded(0xFFF9F8FC, 28, 0));
+        mostVisitedScroll.addView(homeMostVisited);
+        LinearLayout.LayoutParams mostVisitedLp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        mostVisitedLp.bottomMargin = dp(22);
+        col.addView(mostVisitedScroll, mostVisitedLp);
 
         homeBmLabel = new TextView(this);
         homeBmLabel.setText("Favoritos");
@@ -505,6 +476,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshHome() {
+        refreshMostVisited();
         homeGrid.removeAllViews();
         JSONArray a = loadBookmarks();
         homeBmLabel.setVisibility(a.length() == 0 ? View.GONE : View.VISIBLE);
@@ -551,6 +523,101 @@ public class MainActivity extends Activity {
             glp.width = 0;
             glp.setMargins(dp(4), dp(12), dp(4), dp(4));
             homeGrid.addView(item, glp);
+        }
+    }
+
+    private void refreshMostVisited() {
+        if (homeMostVisited == null) return;
+        homeMostVisited.removeAllViews();
+
+        HashMap<String, JSONObject> grouped = new HashMap<>();
+        JSONArray history = HistoryStore.list(this);
+        for (int i = 0; i < history.length(); i++) {
+            JSONObject entry = history.optJSONObject(i);
+            if (entry == null) continue;
+            String url = entry.optString("u", "");
+            Uri uri = Uri.parse(url);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (host == null || host.isEmpty()
+                    || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) continue;
+            host = host.toLowerCase(java.util.Locale.ROOT);
+            try {
+                JSONObject site = grouped.get(host);
+                if (site == null) {
+                    site = new JSONObject();
+                    site.put("host", host);
+                    site.put("title", entry.optString("t", host));
+                    site.put("url", url);
+                    site.put("count", 1);
+                    site.put("last", entry.optLong("ts", 0));
+                    grouped.put(host, site);
+                } else {
+                    site.put("count", site.optInt("count", 0) + 1);
+                    if (entry.optLong("ts", 0) > site.optLong("last", 0)) {
+                        site.put("title", entry.optString("t", host));
+                        site.put("url", url);
+                        site.put("last", entry.optLong("ts", 0));
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        ArrayList<JSONObject> sites = new ArrayList<>(grouped.values());
+        Collections.sort(sites, (a, b) -> {
+            int byCount = Integer.compare(b.optInt("count", 0), a.optInt("count", 0));
+            return byCount != 0 ? byCount : Long.compare(b.optLong("last", 0), a.optLong("last", 0));
+        });
+
+        int limit = Math.min(sites.size(), 8);
+        if (limit == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("Os sites que você visitar aparecerão aqui.");
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            empty.setTextColor(0xFF777780);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(12), dp(14), dp(12), dp(14));
+            homeMostVisited.addView(empty);
+            return;
+        }
+
+        for (int i = 0; i < limit; i++) {
+            JSONObject site = sites.get(i);
+            String host = site.optString("host", "");
+            String title = site.optString("title", host);
+            String url = site.optString("url", "");
+            if (title.isEmpty() || title.equals(url)) title = host;
+            final String target = url;
+
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            TextView mark = new TextView(this);
+            String initial = host.replaceFirst("^www\\.", "");
+            mark.setText(initial.isEmpty() ? "•" : initial.substring(0, 1).toUpperCase(java.util.Locale.ROOT));
+            mark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+            mark.setTypeface(Typeface.DEFAULT_BOLD);
+            mark.setTextColor(0xFF303038);
+            mark.setGravity(Gravity.CENTER);
+            mark.setBackground(rounded(0xFFECEBF1, 50, 0));
+            item.addView(mark, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+            TextView label = new TextView(this);
+            label.setText(host.replaceFirst("^www\\.", ""));
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            label.setTextColor(0xFF303038);
+            label.setGravity(Gravity.CENTER);
+            label.setSingleLine(true);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(dp(82), WRAP);
+            labelLp.topMargin = dp(8);
+            item.addView(label, labelLp);
+            item.setOnClickListener(v -> go(target));
+
+            LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            itemLp.setMargins(dp(5), 0, dp(5), 0);
+            homeMostVisited.addView(item, itemLp);
         }
     }
 
