@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace 'com.arbeon.browser'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "org.chromeplus"
