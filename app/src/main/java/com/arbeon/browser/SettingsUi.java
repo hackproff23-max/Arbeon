@@ -160,7 +160,7 @@ final class SettingsUi {
         final Item[] adv = {
                 new Item(SIcon.BELL, "Notificações", this::openNotifications),
                 new Item(SIcon.ACCESS, "Acessibilidade", this::openAccessibility),
-                new Item(SIcon.INFO, "Sobre o Arbeon", this::showAbout)
+                new Item(SIcon.INFO, "Sobre o Chrome+", this::showAbout)
         };
         buildList(list, main, adv, "");
         field.addTextChangedListener(new TextWatcher() {
