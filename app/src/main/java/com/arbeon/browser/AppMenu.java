@@ -48,7 +48,7 @@ final class AppMenu {
 
     static void show(final Activity a, boolean canBack, boolean canFwd, boolean starred,
                      boolean desktopOn, boolean adOn, final Runnable[] act) {
-        final Dialog d = new Dialog(a, android.R.style.Theme_Material_Dialog_NoActionBar);
+        final Dialog d = new Dialog(a, android.R.style.Theme_Material_Light_NoActionBar);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         FrameLayout wrap = new FrameLayout(a);
@@ -64,9 +64,9 @@ final class AppMenu {
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{Fx.WHITE, Fx.FIELD2});
         bg.setCornerRadius(dp(a, 28));
-        bg.setStroke(dp(a, 2), Fx.BORDER2);
+        bg.setStroke(dp(a, 1), 0xFFE3E5E8);
         panel.setBackground(bg);
-        Fx.glow(panel, 10);
+        panel.setElevation(dp(a, 8));
         wrap.addView(panel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
