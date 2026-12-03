@@ -4,6 +4,7 @@
     android:height="48dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
+    <path android:fillColor="#FFFFFF" android:pathData="M0,0 H512 V512 H0 Z"/>
     <!-- Chrome+ mark: three clean segments around a white center. -->
     <path android:fillColor="#FFB900"
         android:pathData="M76,110 C150,24 286,6 390,78 C423,101 451,141 470,190 L310,190 C282,158 239,145 201,160 L143,245 Z"/>
