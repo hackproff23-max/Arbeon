@@ -21,7 +21,6 @@ import androidx.credentials.exceptions.GetCredentialException;
 
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
 
 import java.util.concurrent.Executor;
 
@@ -133,20 +132,16 @@ final class GoogleAccountUi {
                             if (credential instanceof CustomCredential
                                     && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
                                     .equals(credential.getType())) {
-                                try {
-                                    GoogleIdTokenCredential google =
-                                            GoogleIdTokenCredential.createFrom(credential.getData());
-                                    SharedPreferences p = a.getSharedPreferences("arbeon", Activity.MODE_PRIVATE);
-                                    p.edit()
-                                            .putString("google_id", google.getId())
-                                            .putString("google_email", google.getId())
-                                            .putString("google_name", google.getDisplayName() == null ? "" : google.getDisplayName())
-                                            .apply();
-                                    Toast.makeText(a, "Conta Google conectada", Toast.LENGTH_LONG).show();
-                                    if (onChanged != null) onChanged.run();
-                                } catch (GoogleIdTokenParsingException e) {
-                                    Toast.makeText(a, "Não foi possível ler a conta Google.", Toast.LENGTH_LONG).show();
-                                }
+                                GoogleIdTokenCredential google =
+                                        GoogleIdTokenCredential.createFrom(credential.getData());
+                                SharedPreferences p = a.getSharedPreferences("arbeon", Activity.MODE_PRIVATE);
+                                p.edit()
+                                        .putString("google_id", google.getId())
+                                        .putString("google_email", google.getId())
+                                        .putString("google_name", google.getDisplayName() == null ? "" : google.getDisplayName())
+                                        .apply();
+                                Toast.makeText(a, "Conta Google conectada", Toast.LENGTH_LONG).show();
+                                if (onChanged != null) onChanged.run();
                             } else {
                                 Toast.makeText(a, "O Google retornou uma credencial incompatível.", Toast.LENGTH_LONG).show();
                             }
