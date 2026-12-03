@@ -242,7 +242,7 @@ final class SettingsUi {
     // ---- Aparência: cores do tema
 
     private static final int[] PRESET_HUES = {-1, 140, 175, 270, 330, 0, 25};
-    private static final String[] PRESET_NAMES = {"Azul", "Verde", "Turquesa", "Roxo", "Rosa", "Vermelho", "Laranja"};
+    private static final String[] PRESET_NAMES = {"Padrão", "Verde", "Turquesa", "Roxo", "Rosa", "Vermelho", "Laranja"};
 
     private void applyHue(int hue) {
         prefs.edit().putInt("theme_hue", hue).apply();
@@ -262,7 +262,7 @@ final class SettingsUi {
         LinearLayout list = beginSub("Aparência");
         final int cur = prefs.getInt("theme_hue", -1);
 
-        list.addView(note("Escolha o tema e a cor do Arbeon. Vale para botões, abas, barras, brilhos, ícones e o logo."), rowLp(4));
+        list.addView(note("Escolha a aparência do Chrome+. O padrão usa cinza-claro, branco e ícones escuros."), rowLp(4));
 
         // ---- tema: claro / escuro / sistema
         list.addView(sectionLabel("Tema"), sectionLp());
