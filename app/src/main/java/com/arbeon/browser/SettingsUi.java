@@ -152,6 +152,7 @@ final class SettingsUi {
         root.addView(sc, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
         final Item[] main = {
+                new Item(SIcon.INFO, "Conta Google", () -> GoogleAccountUi.show(a, null)),
                 new Item(SIcon.SHIELD_LOCK, "Privacidade e segurança", this::showPrivacy),
                 new Item(SIcon.PALETTE, "Aparência", this::showAppearance),
                 new Item(SIcon.GEAR, "Configurações de sites", this::showSites),
