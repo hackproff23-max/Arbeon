@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Switch;
@@ -20,7 +21,7 @@ import android.widget.TextView;
 final class AppMenu {
     static final int BACK = 0, FWD = 1, STAR = 2, DOWNLOAD = 3, RELOAD = 4,
             NEW_TAB = 5, CLEAR = 6, SETTINGS = 7, TRANSFERS = 8, BOOKMARKS = 9, SHARE = 10,
-            HISTORY = 11, DESKTOP = 12, ADBLOCK = 13, DNS = 14;
+            HISTORY = 11, DESKTOP = 12, ADBLOCK = 13, DNS = 14, FIND = 15;
 
     private AppMenu() {}
     private static int dp(Activity a, int v) { return Fx.dp(a, v); }
@@ -76,12 +77,17 @@ final class AppMenu {
         item(a,d,panel,Glyph.HISTORY,"Histórico",act,HISTORY);
         item(a,d,panel,Glyph.TRASH,"Excluir dados de navegação",act,CLEAR);
         panel.addView(divider(a));
-        item(a,d,panel,Glyph.DLCHECK,"Transferências",act,TRANSFERS);
+        item(a,d,panel,Glyph.DLCHECK,"Downloads",act,TRANSFERS);
         item(a,d,panel,Glyph.STAR,"Favoritos",act,BOOKMARKS);
-        item(a,d,panel,Glyph.DESKTOP,"Modo computador",act,DESKTOP);
+        panel.addView(divider(a));
+        item(a,d,panel,Glyph.SHARE,"Compartilhar…",act,SHARE);
+        item(a,d,panel,Glyph.SEARCH,"Localizar na página",act,FIND);
+        LinearLayout dk = item(a,d,panel,Glyph.DESKTOP,"Versão para computador",act,DESKTOP);
+        CheckBox dkBox = new CheckBox(a);
+        dkBox.setChecked(desktopOn); dkBox.setClickable(false); dkBox.setFocusable(false);
+        dk.addView(dkBox);
         panel.addView(divider(a));
         item(a,d,panel,Glyph.SLIDERS,"Configurações",act,SETTINGS);
-        item(a,d,panel,Glyph.SHARE,"Compartilhar…",act,SHARE);
         LinearLayout ad = item(a,d,panel,Glyph.SHIELD,"Bloqueador de anúncios",act,ADBLOCK);
         Switch adSw = new Switch(a);
         adSw.setChecked(adOn); adSw.setClickable(false); adSw.setFocusable(false);

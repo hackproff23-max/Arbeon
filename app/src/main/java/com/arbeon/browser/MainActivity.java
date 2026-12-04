@@ -2,17 +2,17 @@ package com.arbeon.browser;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
@@ -24,7 +24,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.MotionEvent;
-import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
@@ -38,28 +39,24 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Map;
 
 public class MainActivity extends Activity {
 
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final int BLUE = 0xFF1A73E8;
-    private static final int GRAY = 0xFF5F6368;
-    private static final int DIALOG_THEME = android.R.style.Theme_Material_Light_Dialog_Alert;
     private static final String DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                     + "Chrome/124.0.0.0 Safari/537.36";
@@ -70,7 +67,8 @@ public class MainActivity extends Activity {
         String title = "Nova guia";
         String url = "";
         boolean home = true;
-        TextView chipTitle;
+        Bitmap thumb;
+        Bitmap icon;
     }
 
     private final ArrayList<Tab> tabs = new ArrayList<>();
@@ -78,10 +76,9 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private String defaultUA;
 
-    private LinearLayout tabStrip;
-    private HorizontalScrollView tabScroll;
-    private Glyph btnBack, btnFwd, btnStar;
-    private Glyph btnReload, pullIndicator;
+    private TextView tabCount;
+    private OmniIcon omniIcon;
+    private Glyph pullIndicator;
     private float pullStartY, pullDist;
     private boolean pullArmed;
     private EditText address;
@@ -93,6 +90,9 @@ public class MainActivity extends Activity {
     private TextView homeBmLabel;
     private EditText homeSearch;
     private TextView accountButton;
+    private LinearLayout findBar;
+    private EditText findInput;
+    private TextView findCounter;
 
     // ------------------------------------------------------------------ ciclo de vida
 
@@ -144,6 +144,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (findBar != null && findBar.getVisibility() == View.VISIBLE) {
+            hideFindBar();
+            return;
+        }
         Tab t = curTab();
         if (!t.home && t.web.canGoBack()) {
             t.web.goBack();
@@ -151,6 +155,7 @@ public class MainActivity extends Activity {
             t.home = true;
             t.url = "";
             t.title = "Nova guia";
+            t.thumb = null;
             show(t);
             renderTabs();
         } else if (tabs.size() > 1) {
@@ -190,7 +195,12 @@ public class MainActivity extends Activity {
         return g;
     }
 
-    /** Botão redondo claro com brilho azul, igual ao modelo. */
+    /** Azul do Chrome no tema padrão; segue a cor escolhida nos outros temas. */
+    private int accentColor() {
+        return Fx.hue < 0 ? BLUE : Fx.ACCENT;
+    }
+
+    /** Botão redondo claro (usado no indicador de puxar para atualizar). */
     private Glyph roundButton(int type, int color, View.OnClickListener l) {
         Glyph g = new Glyph(this, type, color, 19);
         g.setBackground(Fx.button(this, true));
@@ -199,13 +209,22 @@ public class MainActivity extends Activity {
         return g;
     }
 
-    private LinearLayout.LayoutParams btnLp() {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(38), dp(38));
-        p.setMargins(dp(2), 0, dp(2), 0);
-        return p;
+    /** Efeito de toque redondo sem fundo, como os botões da barra do Chrome. */
+    private void ripple(View v) {
+        try {
+            TypedValue tv = new TypedValue();
+            if (getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)) {
+                v.setBackgroundResource(tv.resourceId);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
-    /** Campo em pílula branca com borda azul e lupa (usado na barra e na tela inicial). */
+    private LinearLayout.LayoutParams flatLp() {
+        return new LinearLayout.LayoutParams(dp(40), dp(48));
+    }
+
+    /** Campo em pílula branca com borda e lupa (usado na tela inicial). */
     private LinearLayout searchPill(EditText field, int heightDp, final GradientDrawable[] bgOut) {
         LinearLayout pill = new LinearLayout(this);
         pill.setOrientation(LinearLayout.HORIZONTAL);
@@ -232,6 +251,25 @@ public class MainActivity extends Activity {
         return pill;
     }
 
+    /** Omnibox do Chrome: pílula lisa, ícone do site e só o domínio. */
+    private LinearLayout omnibox(EditText field) {
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(14), 0, dp(10), 0);
+        pill.setBackground(rounded(Fx.WHITE, 22, 0));
+
+        omniIcon = new OmniIcon(this);
+        pill.addView(omniIcon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+
+        field.setBackground(null);
+        field.setPadding(dp(10), 0, 0, 0);
+        field.setTextColor(Fx.NAVY);
+        field.setHintTextColor(Fx.HINT);
+        pill.addView(field, new LinearLayout.LayoutParams(0, MATCH, 1f));
+        return pill;
+    }
+
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -239,69 +277,12 @@ public class MainActivity extends Activity {
         root.setFitsSystemWindows(true);
         root.setClipChildren(false);
 
-        // ---- barra de guias (em cima)
-        LinearLayout tabBar = new LinearLayout(this);
-        tabBar.setOrientation(LinearLayout.HORIZONTAL);
-        tabBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Fx.TOP1, Fx.TOP2}));
-        tabBar.setGravity(Gravity.CENTER_VERTICAL);
-        tabBar.setClipChildren(false);
-
-        tabScroll = new HorizontalScrollView(this);
-        tabScroll.setHorizontalScrollBarEnabled(false);
-        tabStrip = new LinearLayout(this);
-        tabStrip.setOrientation(LinearLayout.HORIZONTAL);
-        tabStrip.setPadding(dp(8), dp(6), 0, 0);
-        tabScroll.addView(tabStrip, new FrameLayout.LayoutParams(WRAP, MATCH));
-        tabBar.addView(tabScroll, new LinearLayout.LayoutParams(0, MATCH, 1f));
-
-        accountButton = new TextView(this);
-        accountButton.setGravity(Gravity.CENTER);
-        accountButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        accountButton.setTypeface(Typeface.DEFAULT_BOLD);
-        accountButton.setTextColor(Fx.NAVY);
-        accountButton.setText("Entrar");
-        accountButton.setBackground(rounded(0xFFE8EAED, 50, 0));
-        accountButton.setOnClickListener(v -> GoogleAccountUi.show(this, this::refreshAccountButton));
-        LinearLayout.LayoutParams accountLp = new LinearLayout.LayoutParams(dp(76), dp(38));
-        accountLp.setMargins(0, 0, dp(4), 0);
-        tabBar.addView(accountButton, accountLp);
-        refreshAccountButton();
-
-        Glyph plus = new Glyph(this, Glyph.PLUS, Fx.NAVY, 22);
-        plus.setBackground(Fx.button(this, false));
-        Fx.glow(plus, 4);
-        plus.setOnClickListener(v -> newTab(null));
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(54), dp(36));
-        pl.setMargins(dp(4), 0, dp(10), 0);
-        tabBar.addView(plus, pl);
-        root.addView(tabBar, new LinearLayout.LayoutParams(MATCH, dp(50)));
-
-        // ---- barra de endereço
+        // ---- barra do Chrome: omnibox + downloads + guias + menu
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(6), 0, dp(6), 0);
-        bar.setClipChildren(false);
-        bar.setClipToPadding(false);
-        bar.setBackgroundColor(Fx.SURFACE);
-        bar.setElevation(dp(1));
-
-        btnBack = roundButton(Glyph.BACK, Fx.NAVY, v -> {
-            Tab t = curTab();
-            if (!t.home && t.web.canGoBack()) t.web.goBack();
-        });
-        btnFwd = roundButton(Glyph.FWD, Fx.NAVY, v -> {
-            Tab t = curTab();
-            if (!t.home && t.web.canGoForward()) t.web.goForward();
-        });
-        btnReload = roundButton(Glyph.RELOAD, Fx.ACCENT, v -> {
-            Tab t = curTab();
-            if (!t.home) {
-                spinReload();
-                t.web.reload();
-            }
-        });
+        bar.setPadding(dp(10), 0, dp(4), 0);
+        bar.setBackgroundColor(Fx.TOP1);
 
         address = new EditText(this);
         address.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -314,7 +295,7 @@ public class MainActivity extends Activity {
             go(address.getText().toString());
             return true;
         });
-        LinearLayout addrPill = searchPill(address, 40, null);
+        LinearLayout addrPill = omnibox(address);
         // toque na barra: abre a barra de endereço expandida (como no Chrome)
         address.setFocusable(false);
         address.setFocusableInTouchMode(false);
@@ -322,25 +303,109 @@ public class MainActivity extends Activity {
         address.setOnClickListener(v -> openAddressBar());
         addrPill.setOnClickListener(v -> openAddressBar());
 
-        btnStar = roundButton(Glyph.STAR, Fx.NAVY, v -> toggleBookmark());
-        Glyph btnDl = roundButton(Glyph.DOWNLOAD, Fx.NAVY, v -> DownloadsUi.show(this));
-        Glyph btnMenu = roundButton(Glyph.DOTS, Fx.NAVY, this::showMenu);
+        Glyph btnDl = new Glyph(this, Glyph.DOWNLOAD, Fx.NAVY, 24);
+        ripple(btnDl);
+        btnDl.setOnClickListener(v -> DownloadsUi.show(this));
 
-        bar.addView(btnBack, btnLp());
-        bar.addView(btnFwd, btnLp());
-        bar.addView(btnReload, btnLp());
-        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(40), 1f);
-        ap.setMargins(dp(3), 0, dp(3), 0);
+        // botão de guias: quadrado com o número de guias abertas
+        FrameLayout tabBtn = new FrameLayout(this);
+        ripple(tabBtn);
+        tabBtn.setClickable(true);
+        tabBtn.setContentDescription("Alternar guias");
+        tabCount = new TextView(this);
+        tabCount.setGravity(Gravity.CENTER);
+        tabCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tabCount.setTypeface(Typeface.DEFAULT_BOLD);
+        tabCount.setTextColor(Fx.NAVY);
+        GradientDrawable sq = new GradientDrawable();
+        sq.setColor(Color.TRANSPARENT);
+        sq.setCornerRadius(dp(5));
+        sq.setStroke(dp(2), Fx.NAVY);
+        tabCount.setBackground(sq);
+        tabBtn.addView(tabCount, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        tabBtn.setOnClickListener(v -> showTabSwitcher());
+
+        Glyph btnMenu = new Glyph(this, Glyph.DOTS, Fx.NAVY, 24);
+        ripple(btnMenu);
+        btnMenu.setOnClickListener(this::showMenu);
+
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        ap.setMargins(0, 0, dp(4), 0);
         bar.addView(addrPill, ap);
-        bar.addView(btnStar, btnLp());
-        bar.addView(btnDl, btnLp());
-        bar.addView(btnMenu, btnLp());
+        bar.addView(btnDl, flatLp());
+        bar.addView(tabBtn, flatLp());
+        bar.addView(btnMenu, flatLp());
         root.addView(bar, new LinearLayout.LayoutParams(MATCH, dp(56)));
+
+        // ---- localizar na página (aparece sob a barra)
+        findBar = new LinearLayout(this);
+        findBar.setOrientation(LinearLayout.HORIZONTAL);
+        findBar.setGravity(Gravity.CENTER_VERTICAL);
+        findBar.setPadding(dp(12), 0, dp(4), 0);
+        findBar.setBackgroundColor(Fx.TOP1);
+        findBar.setVisibility(View.GONE);
+
+        findInput = new EditText(this);
+        findInput.setHint("Localizar na página");
+        findInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        findInput.setSingleLine(true);
+        findInput.setTextColor(Fx.NAVY);
+        findInput.setHintTextColor(Fx.HINT);
+        findInput.setBackground(rounded(Fx.WHITE, 20, 0));
+        findInput.setPadding(dp(16), 0, dp(16), 0);
+        findInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        findInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable e) {
+                if (cur < 0 || cur >= tabs.size()) return;
+                Tab t = curTab();
+                if (t.home) return;
+                String q = e.toString();
+                if (q.isEmpty()) {
+                    t.web.clearMatches();
+                    findCounter.setText("");
+                } else {
+                    t.web.findAllAsync(q);
+                }
+            }
+        });
+        findInput.setOnEditorActionListener((v, id, ev) -> {
+            findStep(true);
+            return true;
+        });
+        findBar.addView(findInput, new LinearLayout.LayoutParams(0, dp(40), 1f));
+
+        findCounter = new TextView(this);
+        findCounter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        findCounter.setTextColor(Fx.MUTED);
+        findCounter.setPadding(dp(10), 0, dp(6), 0);
+        findBar.addView(findCounter, new LinearLayout.LayoutParams(WRAP, WRAP));
+
+        Glyph findUp = new Glyph(this, Glyph.BACK, Fx.NAVY, 20);
+        findUp.setRotation(90f);
+        findUp.setOnClickListener(v -> findStep(false));
+        findBar.addView(findUp, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        Glyph findDown = new Glyph(this, Glyph.FWD, Fx.NAVY, 20);
+        findDown.setRotation(90f);
+        findDown.setOnClickListener(v -> findStep(true));
+        findBar.addView(findDown, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        Glyph findClose = new Glyph(this, Glyph.CLOSE, Fx.NAVY, 20);
+        findClose.setOnClickListener(v -> hideFindBar());
+        findBar.addView(findClose, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        root.addView(findBar, new LinearLayout.LayoutParams(MATCH, dp(48)));
 
         // ---- progresso
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
-        progress.setProgressTintList(ColorStateList.valueOf(Fx.GLOW));
+        progress.setProgressTintList(ColorStateList.valueOf(accentColor()));
         progress.setVisibility(View.GONE);
         root.addView(progress, new LinearLayout.LayoutParams(MATCH, dp(3)));
 
@@ -350,6 +415,18 @@ public class MainActivity extends Activity {
         content.addView(webContainer, new FrameLayout.LayoutParams(MATCH, MATCH));
         buildHome();
         content.addView(homeView, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        // avatar da conta no canto da página inicial (como no Chrome)
+        accountButton = new TextView(this);
+        accountButton.setGravity(Gravity.CENTER);
+        accountButton.setTypeface(Typeface.DEFAULT_BOLD);
+        accountButton.setOnClickListener(v -> GoogleAccountUi.show(this, this::refreshAccountButton));
+        FrameLayout.LayoutParams accountLp = new FrameLayout.LayoutParams(WRAP, dp(36),
+                Gravity.TOP | Gravity.END);
+        accountLp.setMargins(0, dp(10), dp(14), 0);
+        content.addView(accountButton, accountLp);
+        refreshAccountButton();
+
         pullIndicator = roundButton(Glyph.RELOAD, Fx.ACCENT, null);
         pullIndicator.setClickable(false);
         pullIndicator.setAlpha(0f);
@@ -363,11 +440,26 @@ public class MainActivity extends Activity {
 
     private void refreshAccountButton() {
         if (accountButton == null) return;
-        String name = getSharedPreferences("arbeon", MODE_PRIVATE).getString("google_name", "");
-        String email = getSharedPreferences("arbeon", MODE_PRIVATE).getString("google_email", "");
+        SharedPreferences sp = getSharedPreferences("arbeon", MODE_PRIVATE);
+        String name = sp.getString("google_name", "");
+        String email = sp.getString("google_email", "");
         String value = !name.isEmpty() ? name : email;
-        accountButton.setText(value.isEmpty() ? "Entrar" : "Conta");
-        accountButton.setContentDescription(value.isEmpty() ? "Fazer login com Google" : "Conta Google: " + value);
+        accountButton.setMinWidth(dp(36));
+        if (value.isEmpty()) {
+            accountButton.setText("Entrar");
+            accountButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            accountButton.setTextColor(Fx.NAVY);
+            accountButton.setBackground(rounded(Fx.WHITE, 50, 0));
+            accountButton.setPadding(dp(14), 0, dp(14), 0);
+            accountButton.setContentDescription("Fazer login com Google");
+        } else {
+            accountButton.setText(value.substring(0, 1).toUpperCase(java.util.Locale.ROOT));
+            accountButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            accountButton.setTextColor(0xFFFFFFFF);
+            accountButton.setBackground(rounded(accentColor(), 50, 0));
+            accountButton.setPadding(0, 0, 0, 0);
+            accountButton.setContentDescription("Conta Google: " + value);
+        }
     }
 
     private void buildHome() {
@@ -377,7 +469,7 @@ public class MainActivity extends Activity {
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(20), dp(34), dp(20), dp(28));
+        col.setPadding(dp(20), dp(56), dp(20), dp(28));
         col.setClipChildren(false);
         col.setClipToPadding(false);
 
@@ -633,6 +725,7 @@ public class MainActivity extends Activity {
     }
 
     private void newTab(String url) {
+        if (cur >= 0 && cur < tabs.size()) captureThumb(tabs.get(cur));
         Tab t = new Tab();
         t.web = createWebView(t);
         tabs.add(t);
@@ -647,10 +740,10 @@ public class MainActivity extends Activity {
             show(t);
         }
         renderTabs();
-        tabScroll.post(() -> tabScroll.fullScroll(View.FOCUS_RIGHT));
     }
 
     private void select(int i) {
+        if (cur >= 0 && cur < tabs.size() && cur != i) captureThumb(tabs.get(cur));
         cur = i;
         show(tabs.get(i));
         renderTabs();
@@ -661,6 +754,8 @@ public class MainActivity extends Activity {
         if (i < 0) return;
         webContainer.removeView(t.web);
         t.web.destroy();
+        t.thumb = null;
+        t.icon = null;
         tabs.remove(i);
         if (tabs.isEmpty()) {
             cur = -1;
@@ -677,91 +772,277 @@ public class MainActivity extends Activity {
         return TextUtils.isEmpty(t.title) ? t.url : t.title;
     }
 
+    /** Atualiza o número no botão de guias (":D" acima de 99, como no Chrome). */
     private void renderTabs() {
-        tabStrip.removeAllViews();
-        for (int i = 0; i < tabs.size(); i++) {
-            final Tab t = tabs.get(i);
-            boolean sel = (i == cur);
-
-            LinearLayout chip = new LinearLayout(this);
-            chip.setOrientation(LinearLayout.HORIZONTAL);
-            chip.setGravity(Gravity.CENTER_VERTICAL);
-            chip.setPadding(dp(12), 0, dp(4), 0);
-            float r = dp(sel ? 22 : 18);
-            float[] radii = {r, r, r, r, 0, 0, 0, 0};
-            if (sel) {
-                // aba ativa: fundo claro com a linha azul brilhante em cima
-                GradientDrawable glow = new GradientDrawable();
-                glow.setColor(Fx.GLOW);
-                glow.setCornerRadii(radii);
-                GradientDrawable face = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[]{Fx.WHITE, Fx.SURFACE});
-                face.setCornerRadii(radii);
-                LayerDrawable ld = new LayerDrawable(new Drawable[]{glow, face});
-                ld.setLayerInset(1, 0, dp(3), 0, 0);
-                chip.setBackground(ld);
-            } else {
-                GradientDrawable g = new GradientDrawable();
-                g.setColor(0x66FFFFFF);
-                g.setCornerRadii(radii);
-                chip.setBackground(g);
-            }
-
-            Glyph globe = new Glyph(this, Glyph.GLOBE, sel ? Fx.ACCENT : Fx.MUTED, 18);
-            globe.setClickable(false);
-            chip.addView(globe, new LinearLayout.LayoutParams(dp(22), dp(22)));
-
-            TextView title = new TextView(this);
-            title.setText(titleOf(t));
-            title.setSingleLine(true);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            title.setMaxWidth(dp(110));
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            title.setTypeface(sel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            title.setTextColor(sel ? Fx.NAVY : Fx.MUTED);
-            title.setPadding(dp(8), 0, dp(4), 0);
-            t.chipTitle = title;
-            chip.addView(title, new LinearLayout.LayoutParams(WRAP, WRAP));
-
-            Glyph close = new Glyph(this, Glyph.CLOSE, Fx.MUTED, 14);
-            close.setOnClickListener(v -> closeTab(t));
-            chip.addView(close, new LinearLayout.LayoutParams(dp(30), dp(30)));
-
-            chip.setOnClickListener(v -> {
-                int idx = tabs.indexOf(t);
-                if (idx >= 0) select(idx);
-            });
-
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(WRAP, MATCH);
-            cp.rightMargin = dp(4);
-            tabStrip.addView(chip, cp);
-        }
+        if (tabCount == null) return;
+        tabCount.setText(tabs.size() > 99 ? ":D" : String.valueOf(tabs.size()));
     }
 
     private void show(Tab t) {
+        if (findBar != null && findBar.getVisibility() == View.VISIBLE) hideFindBar();
         webContainer.removeAllViews();
         if (t.home) {
             webContainer.setVisibility(View.GONE);
             homeView.setVisibility(View.VISIBLE);
             refreshHome();
             address.setText("");
+            omniIcon.setMode(OmniIcon.SEARCH);
+            accountButton.setVisibility(View.VISIBLE);
             progress.setVisibility(View.GONE);
         } else {
             homeView.setVisibility(View.GONE);
             webContainer.setVisibility(View.VISIBLE);
             webContainer.addView(t.web, new FrameLayout.LayoutParams(MATCH, MATCH));
-            address.setText(t.url);
+            address.setText(display(t.url));
+            omniIcon.setMode(modeFor(t.url));
+            accountButton.setVisibility(View.GONE);
         }
         address.clearFocus();
-        updateStar();
-        updateNav();
     }
 
-    private void updateNav() {
-        if (cur < 0) return;
+    /** Texto mostrado na omnibox: só o domínio, ou a pesquisa quando for resultado do Google. */
+    private String display(String url) {
+        if (url == null || url.isEmpty()) return "";
+        try {
+            Uri u = Uri.parse(url);
+            String sch = u.getScheme();
+            String host = u.getHost();
+            if (host != null && ("http".equalsIgnoreCase(sch) || "https".equalsIgnoreCase(sch))) {
+                if (host.contains("google.") && "/search".equals(u.getPath())) {
+                    String q = u.getQueryParameter("q");
+                    if (q != null && !q.isEmpty()) return q;
+                }
+                if (host.startsWith("www.")) host = host.substring(4);
+                return host;
+            }
+        } catch (Exception ignored) {
+        }
+        return url;
+    }
+
+    private int modeFor(String url) {
+        if (url != null && url.startsWith("http://")) return OmniIcon.WARN;
+        return OmniIcon.SECURE;
+    }
+
+    // ---- seletor de guias (grade de cartões, como no Chrome do celular)
+
+    private int cardW() {
+        return (getResources().getDisplayMetrics().widthPixels - dp(24)) / 2;
+    }
+
+    private int thumbW() {
+        return cardW() - dp(6);
+    }
+
+    private int thumbH() {
+        return (int) (thumbW() * 1.1f);
+    }
+
+    /** Tira uma miniatura da página aberta para mostrar no cartão da guia. */
+    private void captureThumb(Tab t) {
+        try {
+            if (t == null || t.home || t.web == null || t.web.getParent() == null) return;
+            int vw = t.web.getWidth();
+            int vh = t.web.getHeight();
+            if (vw <= 0 || vh <= 0) return;
+            Bitmap b = Bitmap.createBitmap(thumbW(), thumbH(), Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.drawColor(Color.WHITE);
+            float sc = thumbW() / (float) vw;
+            c.scale(sc, sc);
+            t.web.draw(c);
+            t.thumb = b;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showTabSwitcher() {
+        if (cur >= 0 && cur < tabs.size()) captureThumb(curTab());
+        final Dialog d = new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setBackgroundColor(Fx.SURFACE);
+        col.setFitsSystemWindows(true);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(8), 0, dp(8), 0);
+        top.setBackgroundColor(Fx.TOP1);
+
+        Glyph backBtn = new Glyph(this, Glyph.BACK, Fx.NAVY, 24);
+        ripple(backBtn);
+        backBtn.setOnClickListener(v -> d.dismiss());
+        top.addView(backBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+        final TextView title = new TextView(this);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        title.setTextColor(Fx.NAVY);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setPadding(dp(8), 0, 0, 0);
+        top.addView(title, new LinearLayout.LayoutParams(0, WRAP, 1f));
+
+        Glyph plusBtn = new Glyph(this, Glyph.PLUS, Fx.NAVY, 24);
+        ripple(plusBtn);
+        plusBtn.setOnClickListener(v -> {
+            d.dismiss();
+            newTab(null);
+        });
+        top.addView(plusBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        col.addView(top, new LinearLayout.LayoutParams(MATCH, dp(56)));
+
+        ScrollView sv = new ScrollView(this);
+        final GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(2);
+        grid.setPadding(dp(4), dp(8), dp(4), dp(16));
+        sv.addView(grid, new FrameLayout.LayoutParams(MATCH, WRAP));
+        col.addView(sv, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+
+        fillSwitcher(d, grid, title);
+        d.setContentView(col);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Fx.SURFACE));
+            w.setLayout(MATCH, MATCH);
+            try {
+                w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                w.setStatusBarColor(Fx.TOP1);
+                w.setNavigationBarColor(Fx.SURFACE);
+                if (!Fx.dark) {
+                    int f = w.getDecorView().getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    w.getDecorView().setSystemUiVisibility(f);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        d.show();
+    }
+
+    private void fillSwitcher(final Dialog d, final GridLayout grid, final TextView title) {
+        grid.removeAllViews();
+        title.setText(tabs.size() == 1 ? "1 guia" : tabs.size() + " guias");
+        for (int i = 0; i < tabs.size(); i++) {
+            final Tab t = tabs.get(i);
+            final int idx = i;
+            boolean sel = (i == cur);
+
+            // moldura: azul e grossa na guia atual
+            FrameLayout wrap = new FrameLayout(this);
+            GradientDrawable ring = new GradientDrawable();
+            ring.setColor(Color.TRANSPARENT);
+            ring.setCornerRadius(dp(18));
+            ring.setStroke(dp(sel ? 3 : 1), sel ? accentColor() : Fx.BORDER);
+            wrap.setBackground(ring);
+            wrap.setPadding(dp(3), dp(3), dp(3), dp(3));
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(rounded(Fx.WHITE, 15, 0));
+            card.setClipToOutline(true);
+
+            LinearLayout head = new LinearLayout(this);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.setPadding(dp(10), 0, dp(2), 0);
+
+            View icon;
+            if (t.home) {
+                Glyph g = new Glyph(this, Glyph.GLOBE, Fx.MUTED, 16);
+                g.setClickable(false);
+                icon = g;
+            } else if (t.icon != null) {
+                ImageView iv = new ImageView(this);
+                iv.setImageBitmap(t.icon);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                icon = iv;
+            } else {
+                String s = titleOf(t);
+                TextView tv = new TextView(this);
+                tv.setText(s.isEmpty() ? "•" : s.substring(0, 1).toUpperCase(java.util.Locale.ROOT));
+                tv.setGravity(Gravity.CENTER);
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+                tv.setTypeface(Typeface.DEFAULT_BOLD);
+                tv.setTextColor(Fx.NAVY);
+                tv.setBackground(rounded(Fx.FACE, 50, 0));
+                icon = tv;
+            }
+            head.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+
+            TextView name = new TextView(this);
+            name.setText(titleOf(t));
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            name.setTextColor(Fx.NAVY);
+            name.setPadding(dp(8), 0, dp(4), 0);
+            head.addView(name, new LinearLayout.LayoutParams(0, WRAP, 1f));
+
+            Glyph close = new Glyph(this, Glyph.CLOSE, Fx.MUTED, 16);
+            close.setOnClickListener(v -> {
+                closeTab(t);
+                fillSwitcher(d, grid, title);
+            });
+            head.addView(close, new LinearLayout.LayoutParams(dp(34), dp(34)));
+            card.addView(head, new LinearLayout.LayoutParams(MATCH, dp(38)));
+
+            FrameLayout body = new FrameLayout(this);
+            body.setBackgroundColor(Fx.CARD2);
+            if (!t.home && t.thumb != null) {
+                ImageView iv = new ImageView(this);
+                iv.setImageBitmap(t.thumb);
+                iv.setScaleType(ImageView.ScaleType.FIT_XY);
+                body.addView(iv, new FrameLayout.LayoutParams(MATCH, MATCH));
+            } else {
+                Glyph g = new Glyph(this, Glyph.GLOBE, Fx.MUTED, 34);
+                g.setClickable(false);
+                body.addView(g, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
+            }
+            card.addView(body, new LinearLayout.LayoutParams(MATCH, thumbH()));
+
+            wrap.addView(card, new FrameLayout.LayoutParams(MATCH, WRAP));
+            wrap.setOnClickListener(v -> {
+                select(idx);
+                d.dismiss();
+            });
+
+            GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
+            glp.width = cardW();
+            glp.height = WRAP;
+            glp.setMargins(dp(4), dp(4), dp(4), dp(4));
+            grid.addView(wrap, glp);
+        }
+    }
+
+    // ---- localizar na página
+
+    private void showFindBar() {
         Tab t = curTab();
-        btnBack.setAlpha(!t.home && t.web.canGoBack() ? 1f : 0.35f);
-        btnFwd.setAlpha(!t.home && t.web.canGoForward() ? 1f : 0.35f);
+        if (t.home) {
+            toast("Abra uma página para localizar");
+            return;
+        }
+        findBar.setVisibility(View.VISIBLE);
+        findInput.setText("");
+        findCounter.setText("");
+        findInput.requestFocus();
+        InputMethodManager im = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (im != null) im.showSoftInput(findInput, 0);
+    }
+
+    private void hideFindBar() {
+        findBar.setVisibility(View.GONE);
+        for (Tab t : tabs) t.web.clearMatches();
+        hideKeyboard();
+    }
+
+    private void findStep(boolean forward) {
+        if (cur < 0 || cur >= tabs.size()) return;
+        Tab t = curTab();
+        if (!t.home) t.web.findNext(forward);
     }
 
     // ------------------------------------------------------------------ navegação
@@ -841,6 +1122,11 @@ public class MainActivity extends Activity {
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(w, WebPrefs.thirdParty(this));
 
+        w.setFindListener((active, total, done) -> {
+            if (!isCur(t) || findCounter == null) return;
+            findCounter.setText(total == 0 ? "0/0" : (active + 1) + "/" + total);
+        });
+
         w.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -886,10 +1172,10 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 t.url = url;
                 t.home = false;
+                if (favicon != null) t.icon = favicon;
                 if (isCur(t)) {
-                    if (!address.hasFocus()) address.setText(url);
-                    updateStar();
-                    updateNav();
+                    address.setText(display(url));
+                    omniIcon.setMode(modeFor(url));
                 }
             }
 
@@ -899,9 +1185,8 @@ public class MainActivity extends Activity {
                 HistoryStore.add(MainActivity.this, view.getTitle(), url);
                 if (isCur(t)) {
                     rememberUrl(url);
-                    if (!address.hasFocus()) address.setText(url);
-                    updateStar();
-                    updateNav();
+                    address.setText(display(url));
+                    omniIcon.setMode(modeFor(url));
                 }
             }
         });
@@ -944,7 +1229,11 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedTitle(WebView view, String title) {
                 t.title = title;
-                if (t.chipTitle != null) t.chipTitle.setText(titleOf(t));
+            }
+
+            @Override
+            public void onReceivedIcon(WebView view, Bitmap icon) {
+                t.icon = icon;
             }
         });
 
@@ -991,13 +1280,6 @@ public class MainActivity extends Activity {
         return -1;
     }
 
-    private void updateStar() {
-        if (cur < 0) return;
-        Tab t = curTab();
-        boolean on = !t.home && bookmarkIndex(t.url) >= 0;
-        btnStar.setOn(on);
-    }
-
     private void toggleBookmark() {
         Tab t = curTab();
         if (t.home || t.url.isEmpty()) {
@@ -1020,7 +1302,6 @@ public class MainActivity extends Activity {
             }
         }
         saveBookmarks(a);
-        updateStar();
     }
 
     private void showBookmarks() {
@@ -1037,7 +1318,6 @@ public class MainActivity extends Activity {
 
             @Override
             public void changed() {
-                updateStar();
                 if (curTab().home) refreshHome();
             }
         });
@@ -1070,7 +1350,8 @@ public class MainActivity extends Activity {
                 this::showHistory,
                 this::toggleDesktop,
                 this::toggleAdblock,
-                this::showDns});
+                this::showDns,
+                this::showFindBar});
     }
 
     /** Abre o site de origem de um download para renovar o link (usado por Atualizar link > Renovar no site). */
@@ -1105,7 +1386,7 @@ public class MainActivity extends Activity {
         for (Tab t : tabs) applySettings(t.web);
         Tab c = curTab();
         if (!c.home) c.web.reload();
-        toast(on ? "Modo computador ativado" : "Modo computador desativado");
+        toast(on ? "Versão para computador ativada" : "Versão para computador desativada");
     }
 
     private void confirmClear() {
@@ -1151,8 +1432,8 @@ public class MainActivity extends Activity {
             t.web.clearCache(true);
             t.web.clearHistory();
             t.web.clearFormData();
+            t.thumb = null;
         }
-        updateNav();
         toast("Dados de navegação apagados");
     }
 
@@ -1370,16 +1651,7 @@ public class MainActivity extends Activity {
         ArbeonUi.toast(this, s);
     }
 
-    // ---- recarregar: giro e puxar para atualizar
-
-    private void spinReload() {
-        if (btnReload == null) return;
-        btnReload.animate().cancel();
-        btnReload.setRotation(0f);
-        btnReload.animate().rotation(360f).setDuration(650)
-                .setInterpolator(new AccelerateDecelerateInterpolator())
-                .withEndAction(() -> btnReload.setRotation(0f)).start();
-    }
+    // ---- puxar para atualizar
 
     private void movePull(float dist) {
         float ty = Math.min(dist * 0.5f, dp(80)) - dp(48);
@@ -1402,10 +1674,7 @@ public class MainActivity extends Activity {
         if (pullIndicator == null) return;
         if (trigger) {
             Tab t = curTab();
-            if (!t.home) {
-                spinReload();
-                t.web.reload();
-            }
+            if (!t.home) t.web.reload();
             pullIndicator.animate().translationY(dp(24)).alpha(1f).rotationBy(360f)
                     .setDuration(600).withEndAction(this::hidePull).start();
         } else {
