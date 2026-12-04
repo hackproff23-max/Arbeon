@@ -175,7 +175,7 @@ public class MainActivity extends Activity {
         try {
             if (cur >= 0 && cur < tabs.size()) {
                 Tab t = curTab();
-                if (!t.home) rememberUrl(t.url);
+                if (!t.home) rememberUrl(t.url); else prefs.edit().remove("last_url").apply();
             }
         } catch (Exception ignored) {
         }
